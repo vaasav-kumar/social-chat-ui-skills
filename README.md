@@ -58,7 +58,7 @@ Open `assets/base.html` in a browser, or change the `CONFIG` object at the top o
 
 ## Notes and limits
 
-- **Sound:** browsers block audio until the user clicks. Use the **Play with sound** button. The sound is made in the page, not taken from any app.
+- **Sound:** browsers block audio until the user interacts with the page. Sound follows the `sound` setting and plays even when the footer hides its button; the first tap, click, or key press unlocks it. The sound is made in the page, not taken from any app.
 - **Avatars:** the Random Avatars option uses generated SVG illustrations, not photos. Do not use real people's photos without permission.
 - **Trademarks:** app names and styles are used only to describe the look. Do not copy logos or app sounds.
 - **Verify in a browser:** the layout and 3D effect were checked on a recording of the base page. Check any new device or app in a browser before sharing.

@@ -242,6 +242,7 @@
     cursor: pointer;
   }
   .controls button:hover { background: #f2f2f2; }
+  .controls button[hidden], .controls[hidden] { display: none !important; }
   .controls button.on { border-color: #c13584; color: #c13584; }
 
   @media (prefers-reduced-motion: reduce) {
@@ -296,6 +297,8 @@
     dateLabel: "Today",
     senderName: "Arjun",          // sender: right side
     animation: "fly-left-to-right", // or "none"
+    sound: false,                   // true = play sound effects (independent of the footer)
+    footer: ["replay", "sound", "pause"], // which buttons to show; sound still plays if sound is true
     loopPauseMs: 3000,
     members: ["Arjun", "Meera", "Kabir", "Riya"],
     messages: [
@@ -331,14 +334,34 @@
   CONFIG.members.slice(0, 3).forEach((name) => stack.appendChild(avatarEl(name)));
 
   // ---------- Sound (Web Audio, original tones) ----------
+  // Sound follows CONFIG.sound. The footer only decides which buttons are visible.
   let audioCtx = null;
-  let soundOn = false;
+  let soundOn = !!CONFIG.sound;
+  let audioUnlocked = false;
 
   function getCtx() {
     if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
     if (audioCtx.state === "suspended") audioCtx.resume();
     return audioCtx;
   }
+
+  // Browsers block audio until the user interacts with the page. The first tap,
+  // click or key press anywhere unlocks it, so sound works without a visible button.
+  function unlockAudio() {
+    getCtx();
+    if (audioUnlocked) return false;
+    audioUnlocked = true;
+    document.removeEventListener("pointerdown", onFirstGesture);
+    document.removeEventListener("keydown", onFirstGesture);
+    return true;
+  }
+
+  function onFirstGesture() {
+    // Restart once so the sounds play from the first message.
+    if (unlockAudio() && soundOn) loop();
+  }
+  document.addEventListener("pointerdown", onFirstGesture);
+  document.addEventListener("keydown", onFirstGesture);
 
   function playTone(freqs, step, dur, vol) {
     const ctx = getCtx();
@@ -477,19 +500,28 @@
     }
   }
 
+  // Footer visibility only. Hidden buttons do not change whether sound plays.
+  const footer = new Set(CONFIG.footer || []);
+  soundBtn.hidden = !footer.has("sound");
+  pauseBtn.hidden = !footer.has("pause");
+  replayBtn.hidden = !footer.has("replay");
+  document.querySelector(".controls").hidden = !(footer.has("sound") || footer.has("pause") || footer.has("replay"));
+
+  function updateSoundBtn() {
+    soundBtn.textContent = soundOn ? "Sound on ✓" : "Play with sound";
+    soundBtn.classList.toggle("on", soundOn);
+  }
+  updateSoundBtn();
+
   soundBtn.addEventListener("click", () => {
     soundOn = !soundOn;
+    updateSoundBtn();
     if (soundOn) {
-      getCtx();                 // created inside a user click, so the browser allows audio
-      sfx.received();           // confirmation tone so you can hear it works
-      soundBtn.textContent = "Sound on ✓";
-      soundBtn.classList.add("on");
+      unlockAudio();           // the click itself counts as a user gesture
+      sfx.received();          // confirmation tone so you can hear it works
       paused = false;
       pauseBtn.textContent = "Pause";
-      loop();                   // restart so the sounds play from the first message
-    } else {
-      soundBtn.textContent = "Play with sound";
-      soundBtn.classList.remove("on");
+      loop();                  // restart so the sounds play from the first message
     }
   });
 

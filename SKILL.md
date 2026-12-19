@@ -79,7 +79,7 @@ Ask: **Do you want sound effects for sent and received messages?**
 
 - Default: **no**
 - If yes, use a sound that matches the chosen app's style (see `references/apps.md`). Use short original tones generated in Web Audio, or a sound file the user supplies. Do not copy a trademarked app sound. Tell the user which option you used.
-- Browsers block audio until the user interacts with the page, so the page needs a "Play with sound" button that starts audio. If the user chooses sound, the footer in step 9 must include it.
+- Browsers block audio until the user interacts with the page. Sound is controlled by `CONFIG.sound` and does not depend on the footer: if sound is chosen, it plays even when the footer hides every button. The first tap, click, or key press on the page unlocks audio.
 
 ### Step 9: Footer controls
 
@@ -89,7 +89,7 @@ Ask: **Which footer controls do you want? Options: Replay, Play with sound, Paus
 - **Replay:** restarts the chat from the first message.
 - **Play with sound:** turns sound on (required for audio; browsers block sound until a click).
 - **Pause:** pauses and resumes the chat.
-- Only include controls the user picked. If sound was chosen in step 8 but "Play with sound" is not picked here, say that sound will not start and ask whether to add the button.
+- Only include controls the user picked. Hiding a control never turns off sound: if sound was chosen in step 8, it still plays. Tell the user that with no button, sound starts after their first tap or click anywhere on the page.
 
 ### Step 10: Background theme
 
@@ -109,12 +109,12 @@ Ask: **Background for the chat area: plain or themed?**
    - `messages`: each item has `from` (`"me"` for sender on the right, `"them"` for recipient on the left), `text`, `time`, `delay`, `typing`
    - for group chats, add `senderName` to each incoming message
    - `animation`: `"fly-left-to-right"` or `"none"`
-   - `sound`: `true` or `false`
+   - `sound`: `true` or `false` (sound plays whenever this is `true`, regardless of `footer`)
    - `avatars`: `"initials"`, `"random"` (male or female SVG per character), or `"upload"`
    - `footer`: the list of chosen controls, for example `["replay", "sound", "pause"]`
    - `background`: `"plain"` or `"themed"`
-   - Sound is an on/off choice in the config. The page still needs a click on "Play with sound" before audio plays.
-5. Make sure the sound chain works: when sound is chosen, the footer must have a "Play with sound" button, the click must create the AudioContext, and the page must restart the chat on that click so the first messages sound.
+   - Sound is an on/off choice in the config. The page still needs one user gesture before audio plays.
+5. Make sure the sound chain works: when `sound` is `true`, the page must unlock audio on the first pointer or key press (the `onFirstGesture` listener in `base.html`) and restart the chat then, so the first messages sound. Do not make sound depend on a footer button. Only the footer's `sound` button, if present, toggles it.
 6. Save as one HTML file named after the campaign, for example `social-chat-<app>-<device>.html`. Keep all CSS and JS inline so the file works offline.
 7. Check that the inline script has no syntax errors (for example with `node --check` on the extracted script).
 8. Tell the user the file path, what options you used, and what you could not verify (for example, the visual layout until it is opened in a browser).
