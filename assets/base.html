@@ -1,0 +1,512 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Goa Trip — Instagram group chat (iPhone)</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    gap: 22px;
+    background: radial-gradient(circle at 30% 20%, #f5f5f5, #d9d9de 75%);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    color: #262626;
+    overflow: hidden;
+  }
+
+  /* ---------- 3D iPhone frame ---------- */
+  .stage { perspective: 1400px; }
+
+  .phone {
+    position: relative;
+    width: 320px;
+    height: 660px;
+    border-radius: 46px;
+    background: linear-gradient(145deg, #c9ccd1, #6d7178 45%, #2b2e33);
+    padding: 11px;
+    box-shadow: 0 40px 80px rgba(0,0,0,0.35), inset 0 0 0 2px #e8eaee, inset 0 0 0 4px #1c1e22;
+    transform-style: preserve-3d;
+    animation: float3d 9s ease-in-out infinite;
+  }
+
+  /* back plate: gives the phone real thickness behind the frame */
+  .phone::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: 46px;
+    background: linear-gradient(145deg, #5c6168, #1b1d21);
+    transform: translateZ(-18px);
+  }
+
+  /* light sweep across the glass, moves with the tilt */
+  .phone::after {
+    content: "";
+    position: absolute;
+    inset: 11px;
+    border-radius: 36px;
+    background: linear-gradient(115deg, transparent 35%, rgba(255,255,255,0.22) 50%, transparent 65%);
+    transform: translateZ(22px);
+    pointer-events: none;
+    animation: sheen 9s ease-in-out infinite;
+  }
+
+  /* screen sits forward of the frame so the tilt shows parallax */
+  .phone > .screen { transform: translateZ(12px); }
+
+  @keyframes float3d {
+    0%, 100% { transform: rotateX(10deg) rotateY(-24deg) translateY(0); }
+    50%      { transform: rotateX(3deg)  rotateY(24deg)  translateY(-16px); }
+  }
+
+  @keyframes sheen {
+    0%, 100% { background-position: -200px 0; }
+    50%      { background-position: 200px 0; }
+  }
+
+  .screen {
+    width: 100%;
+    height: 100%;
+    border-radius: 36px;
+    overflow: hidden;
+    background: #ffffff;
+    display: flex;
+    flex-direction: column;
+    position: relative;
+  }
+
+  .island {
+    position: absolute;
+    top: 9px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 104px;
+    height: 30px;
+    border-radius: 18px;
+    background: #000;
+    z-index: 6;
+  }
+
+  .statusbar {
+    height: 46px;
+    padding: 14px 24px 0;
+    display: flex;
+    justify-content: space-between;
+    font-size: 13px;
+    font-weight: 600;
+    color: #000;
+    flex-shrink: 0;
+  }
+
+  /* ---------- Instagram header ---------- */
+  .header {
+    padding: 4px 12px 10px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    border-bottom: 1px solid #dbdbdb;
+    flex-shrink: 0;
+  }
+  .back { font-size: 22px; color: #262626; line-height: 1; }
+  .stack { display: flex; }
+  .stack .av { width: 30px; height: 30px; border: 2px solid #fff; margin-left: -10px; font-size: 11px; }
+  .stack .av:first-child { margin-left: 0; }
+  .hinfo { display: flex; flex-direction: column; line-height: 1.25; min-width: 0; }
+  .hname { font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .hsub { font-size: 11px; color: #8e8e8e; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .icons { margin-left: auto; font-size: 18px; color: #262626; letter-spacing: 12px; }
+
+  /* ---------- Avatars (random colors, initials) ---------- */
+  .av {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    font-size: 12px;
+    font-weight: 700;
+    color: #fff;
+    flex-shrink: 0;
+  }
+
+  /* ---------- Chat area ---------- */
+  .chat {
+    flex: 1;
+    padding: 12px 10px;
+    overflow-y: auto;
+    scrollbar-width: none;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .chat::-webkit-scrollbar { display: none; }
+
+  .chip {
+    align-self: center;
+    font-size: 11px;
+    color: #8e8e8e;
+    margin: 6px 0 2px;
+  }
+
+  .row { display: flex; align-items: flex-end; gap: 6px; opacity: 0; }
+  .row.in { opacity: 1; transition: opacity 0.25s ease; }
+  .row.me { justify-content: flex-end; }
+  .row.them { justify-content: flex-start; }
+
+  /* fly-in from left to right */
+  .row.fly.in { animation: flyIn 0.6s cubic-bezier(.2,.8,.2,1) both; }
+  @keyframes flyIn {
+    from { opacity: 0; transform: translateX(-140px); }
+    to   { opacity: 1; transform: translateX(0); }
+  }
+
+  .col { display: flex; flex-direction: column; max-width: 74%; }
+  .me .col { align-items: flex-end; }
+  .them .col { align-items: flex-start; }
+
+  .sname { font-size: 11px; color: #8e8e8e; margin: 0 0 2px 10px; }
+
+  .bubble {
+    padding: 8px 14px;
+    border-radius: 22px;
+    font-size: 14px;
+    line-height: 1.35;
+    word-wrap: break-word;
+  }
+  .me .bubble {
+    background: linear-gradient(90deg, #833ab4 0%, #c13584 55%, #e1306c 100%);
+    color: #fff;
+  }
+  .them .bubble {
+    background: #efefef;
+    color: #262626;
+  }
+
+  .time { font-size: 10px; color: #8e8e8e; margin: 2px 6px 0; }
+
+  /* ---------- Typing indicator ---------- */
+  .typing {
+    display: flex;
+    gap: 4px;
+    align-items: center;
+    padding: 10px 14px;
+    background: #efefef;
+    border-radius: 22px;
+    width: fit-content;
+  }
+  .typing span {
+    width: 6px; height: 6px; border-radius: 50%; background: #8e8e8e;
+    animation: blink 1.2s infinite ease-in-out;
+  }
+  .typing span:nth-child(2) { animation-delay: 0.15s; }
+  .typing span:nth-child(3) { animation-delay: 0.3s; }
+  @keyframes blink {
+    0%, 60%, 100% { transform: translateY(0); opacity: 0.4; }
+    30%           { transform: translateY(-4px); opacity: 1; }
+  }
+
+  /* ---------- Input bar ---------- */
+  .input-bar {
+    padding: 8px 10px 22px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    border-top: 1px solid #dbdbdb;
+    flex-shrink: 0;
+  }
+  .input-pill {
+    flex: 1;
+    border: 1px solid #dbdbdb;
+    border-radius: 22px;
+    padding: 8px 14px;
+    color: #8e8e8e;
+    font-size: 13px;
+  }
+  .input-icons { font-size: 17px; color: #262626; letter-spacing: 8px; }
+
+  /* ---------- Controls ---------- */
+  .controls { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+  .controls button {
+    background: #fff;
+    color: #262626;
+    border: 1px solid #dbdbdb;
+    padding: 8px 14px;
+    border-radius: 18px;
+    font-size: 13px;
+    cursor: pointer;
+  }
+  .controls button:hover { background: #f2f2f2; }
+  .controls button.on { border-color: #c13584; color: #c13584; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .phone { animation: none; transform: rotateX(4deg) rotateY(0deg); }
+    .row.fly.in { animation: none; opacity: 1; }
+    .typing span { animation: none; }
+  }
+</style>
+</head>
+<body>
+
+<div class="stage">
+  <div class="phone" id="phone">
+    <div class="screen">
+      <div class="island"></div>
+
+      <div class="statusbar">
+        <span>9:41</span>
+        <span>●●● ▮</span>
+      </div>
+
+      <div class="header">
+        <span class="back">&#8249;</span>
+        <div class="stack" id="stack"></div>
+        <div class="hinfo">
+          <div class="hname">Goa Trip 🌴</div>
+          <div class="hsub">Arjun, Meera, Kabir, Riya</div>
+        </div>
+        <span class="icons">&#9990;&#9719;</span>
+      </div>
+
+      <div class="chat" id="chat"></div>
+
+      <div class="input-bar">
+        <div class="input-pill">Message...</div>
+        <span class="input-icons">☺ ◎</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="controls">
+  <button id="sound">Play with sound</button>
+  <button id="pause">Pause</button>
+  <button id="replay">Replay</button>
+</div>
+
+<script>
+  // ---------- Conversation config (generated from the wizard answers) ----------
+  const CONFIG = {
+    groupName: "Goa Trip 🌴",
+    dateLabel: "Today",
+    senderName: "Arjun",          // sender: right side
+    animation: "fly-left-to-right", // or "none"
+    loopPauseMs: 3000,
+    members: ["Arjun", "Meera", "Kabir", "Riya"],
+    messages: [
+      { from: "me",   text: "Guys, Goa in December? 🏖️",                          time: "10:01", delay: 500,  typing: 500 },
+      { from: "them", senderName: "Meera", text: "Yes please! I'm in",            time: "10:01", delay: 700,  typing: 1000 },
+      { from: "them", senderName: "Kabir", text: "Count me in. Which week?",      time: "10:02", delay: 700,  typing: 1100 },
+      { from: "them", senderName: "Riya",  text: "Dec 18–22 works for me",        time: "10:02", delay: 800,  typing: 1000 },
+      { from: "me",   text: "Booked a villa near Anjuna, sleeps 6 ✅",            time: "10:04", delay: 900,  typing: 600 },
+      { from: "them", senderName: "Meera", text: "Nice! Can someone check flights from Bangalore?", time: "10:05", delay: 800, typing: 1400 },
+      { from: "them", senderName: "Riya",  text: "On it, I'll share options in 10",  time: "10:05", delay: 700,  typing: 1100 },
+      { from: "them", senderName: "Kabir", text: "Perfect, I'll handle the cab from the airport 🚕", time: "10:06", delay: 800, typing: 1300 }
+    ]
+  };
+
+  // ---------- Random avatars (generated, no external images) ----------
+  const PALETTE = ["#f77062", "#fe5196", "#c471ed", "#12c2e9", "#00b09b", "#f7971e", "#3a7bd5", "#ff8a65"];
+  const avatarColor = {};
+  CONFIG.members.forEach((name) => {
+    avatarColor[name] = PALETTE[Math.floor(Math.random() * PALETTE.length)];
+  });
+  const initials = (name) => name.charAt(0).toUpperCase();
+
+  function avatarEl(name) {
+    const a = document.createElement("div");
+    a.className = "av";
+    a.style.background = avatarColor[name] || "#999";
+    a.textContent = initials(name);
+    return a;
+  }
+
+  // Header stack
+  const stack = document.getElementById("stack");
+  CONFIG.members.slice(0, 3).forEach((name) => stack.appendChild(avatarEl(name)));
+
+  // ---------- Sound (Web Audio, original tones) ----------
+  let audioCtx = null;
+  let soundOn = false;
+
+  function getCtx() {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === "suspended") audioCtx.resume();
+    return audioCtx;
+  }
+
+  function playTone(freqs, step, dur, vol) {
+    const ctx = getCtx();
+    const t0 = ctx.currentTime;
+    freqs.forEach((f, i) => {
+      const start = t0 + i * step;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(f, start);
+      gain.gain.setValueAtTime(0.0001, start);
+      gain.gain.exponentialRampToValueAtTime(vol, start + 0.01);
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+      osc.connect(gain).connect(ctx.destination);
+      osc.start(start);
+      osc.stop(start + dur + 0.02);
+    });
+  }
+
+  // Sent: one quick high pop. Received: two soft ascending notes.
+  const sfx = {
+    sent:     () => playTone([1320], 0, 0.14, 0.35),
+    received: () => playTone([660, 880], 0.12, 0.22, 0.3)
+  };
+
+  // ---------- Engine ----------
+  const chat = document.getElementById("chat");
+  const phone = document.getElementById("phone");
+  const soundBtn = document.getElementById("sound");
+  const pauseBtn = document.getElementById("pause");
+  const replayBtn = document.getElementById("replay");
+
+  let runId = 0;
+  let paused = false;
+  const wait = (ms) => new Promise((res) => setTimeout(res, ms));
+
+  async function sleep(ms, id) {
+    let left = ms;
+    while (left > 0) {
+      if (id !== runId) return false;
+      while (paused && id === runId) await wait(120);
+      const s = Math.min(50, left);
+      await wait(s);
+      left -= s;
+    }
+    return id === runId;
+  }
+
+  function scrollBottom() { chat.scrollTop = chat.scrollHeight; }
+
+  function addChip(label) {
+    const c = document.createElement("div");
+    c.className = "chip";
+    c.textContent = label;
+    chat.appendChild(c);
+  }
+
+  function typingRow(senderName) {
+    const row = document.createElement("div");
+    row.className = "row them in";
+    row.appendChild(avatarEl(senderName));
+    const t = document.createElement("div");
+    t.className = "typing";
+    t.innerHTML = "<span></span><span></span><span></span>";
+    row.appendChild(t);
+    return row;
+  }
+
+  function messageRow(msg) {
+    const row = document.createElement("div");
+    row.className = "row " + msg.from + (CONFIG.animation === "fly-left-to-right" ? " fly" : "");
+
+    if (msg.from === "them") {
+      row.appendChild(avatarEl(msg.senderName));
+    }
+
+    const col = document.createElement("div");
+    col.className = "col";
+
+    if (msg.from === "them") {
+      const n = document.createElement("div");
+      n.className = "sname";
+      n.textContent = msg.senderName;
+      col.appendChild(n);
+    }
+
+    const bubble = document.createElement("div");
+    bubble.className = "bubble";
+    bubble.textContent = msg.text;
+    col.appendChild(bubble);
+
+    const t = document.createElement("div");
+    t.className = "time";
+    t.textContent = msg.time;
+    col.appendChild(t);
+
+    row.appendChild(col);
+    return row;
+  }
+
+  async function playOnce(id) {
+    chat.innerHTML = "";
+    addChip(CONFIG.dateLabel);
+    scrollBottom();
+    if (!(await sleep(400, id))) return false;
+
+    for (const msg of CONFIG.messages) {
+      if (!(await sleep(msg.delay, id))) return false;
+
+      let typing = null;
+      if (msg.from === "them") {
+        typing = typingRow(msg.senderName);
+        chat.appendChild(typing);
+        scrollBottom();
+        if (!(await sleep(msg.typing, id))) return false;
+        typing.remove();
+      } else {
+        if (!(await sleep(msg.typing, id))) return false;
+      }
+
+      const row = messageRow(msg);
+      chat.appendChild(row);
+      requestAnimationFrame(() => requestAnimationFrame(() => row.classList.add("in")));
+      scrollBottom();
+
+      if (soundOn) (msg.from === "me" ? sfx.sent : sfx.received)();
+    }
+    return true;
+  }
+
+  async function loop() {
+    const id = ++runId;
+    while (id === runId) {
+      if (!(await playOnce(id))) return;
+      if (!(await sleep(CONFIG.loopPauseMs, id))) return;
+    }
+  }
+
+  soundBtn.addEventListener("click", () => {
+    soundOn = !soundOn;
+    if (soundOn) {
+      getCtx();                 // created inside a user click, so the browser allows audio
+      sfx.received();           // confirmation tone so you can hear it works
+      soundBtn.textContent = "Sound on ✓";
+      soundBtn.classList.add("on");
+      paused = false;
+      pauseBtn.textContent = "Pause";
+      loop();                   // restart so the sounds play from the first message
+    } else {
+      soundBtn.textContent = "Play with sound";
+      soundBtn.classList.remove("on");
+    }
+  });
+
+  pauseBtn.addEventListener("click", () => {
+    paused = !paused;
+    pauseBtn.textContent = paused ? "Resume" : "Pause";
+    phone.style.animationPlayState = paused ? "paused" : "running";
+  });
+
+  replayBtn.addEventListener("click", () => {
+    paused = false;
+    pauseBtn.textContent = "Pause";
+    phone.style.animationPlayState = "running";
+    loop();
+  });
+
+  loop();
+</script>
+</body>
+</html>
